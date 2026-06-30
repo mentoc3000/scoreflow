@@ -6,10 +6,14 @@ A macOS PDF viewer application built with Flutter, focused on displaying sheet m
 
 - **PDF File Opening**: Open PDF files using native macOS file picker
 - **Recent Files**: Automatically track and display recently opened files
-- **Multi-Page View**: View previous, current, and next pages simultaneously for better context
+- **Multiple Tabs**: Open several documents at once and switch or reorder tabs
+- **Multi-Page View**: View pages side by side (book spread) for better context
 - **Keyboard Navigation**: Navigate through pages using arrow keys and Page Up/Down
 - **Page Navigation**: Navigate through PDF pages with previous/next buttons or jump to a specific page
-- **Clean UI**: Simple, distraction-free interface optimized for viewing sheet music
+- **Bookmarks Sidebar**: Browse and jump to the PDF's outline/bookmarks
+- **Search**: Find text within the document and step through matches
+- **Annotations**: Add, move, edit, and delete text annotations with undo/redo
+- **Focus Mode**: Distraction-free, full-bleed viewing optimized for sheet music
 - **State Management**: Built with Flutter Bloc for predictable state management
 
 ## Architecture
@@ -19,32 +23,20 @@ The application follows a clean architecture pattern with feature-based organiza
 ```sh
 lib/
 ├── main.dart                          # App entry point
+├── core/                              # App-wide config, theme, constants
 └── features/
     └── pdf_viewer/
-        ├── bloc/                      # State management
-        │   ├── pdf_viewer_bloc.dart
-        │   ├── pdf_viewer_event.dart
-        │   └── pdf_viewer_state.dart
-        ├── models/                    # Data models
-        │   └── recent_file.dart
+        ├── bloc/                      # State management (pdf viewer, tabs, annotations)
+        ├── models/                    # Data models (recent file, tab, annotation, ...)
         ├── repositories/              # Data persistence
-        │   └── recent_files_repository.dart
-        └── ui/                        # User interface
-            ├── home_screen.dart
-            ├── pdf_viewer_screen.dart
-            └── widgets/
-                ├── multi_page_viewer.dart
-                ├── pdf_page_widget.dart
-                ├── pdf_display_widget.dart
-                ├── page_navigation_controls.dart
-                └── recent_files_list.dart
+        └── ui/                        # Screens and widgets
 ```
 
 ## Key Technologies
 
 - **Flutter**: Cross-platform UI framework
 - **flutter_bloc**: State management solution
-- **pdfx**: Native PDF rendering with good performance
+- **pdfrx**: Native PDF rendering with good performance
 - **file_picker**: Native file selection dialogs
 - **shared_preferences**: Local storage for recent files
 - **equatable**: Value equality for better state management
@@ -174,9 +166,8 @@ All arrow keys and Page Up/Down now work for navigation:
 
 ### 2. Multi-Page Horizontal View
 
-- See three pages at once (previous, current, next)
-- Current page is centered and highlighted with a shadow
-- Adjacent pages are partially visible for context
+- See two pages side by side in a book-style spread
+- The current page is highlighted with a shadow
 - Smooth swiping between pages with gesture support
 - Navigation controls stay synchronized with swipes
 
@@ -184,14 +175,8 @@ All arrow keys and Page Up/Down now work for navigation:
 
 Potential features for future versions:
 
-- Zoom controls (zoom in/out, fit to width/height)
 - Thumbnail sidebar for quick page navigation
-- Annotations and markup tools
-- Full-screen mode
-- More keyboard shortcuts (Home, End, etc.)
-- Search within PDF
 - Print support
-- Multiple document tabs
 - Customizable page gap spacing
 - Dark mode support
 
