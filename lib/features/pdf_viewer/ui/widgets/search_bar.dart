@@ -61,15 +61,23 @@ class _SearchBarState extends State<SearchBar> {
 
   void _handleSubmit() {
     final String query = _searchController.text.trim();
-    if (query.isNotEmpty) {
-      context.read<PdfViewerBloc>().add(SearchQueryChanged(query));
-      // Keep focus in the search field after submitting
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _searchFocusNode.requestFocus();
-        }
-      });
+    if (query.isEmpty) return;
+
+    final bool alreadySearched = query == (widget.query ?? '').trim();
+    final PdfViewerBloc bloc = context.read<PdfViewerBloc>();
+    if (alreadySearched && widget.totalResults > 0) {
+      // Same query already has results: advance to the next match.
+      bloc.add(const SearchNextRequested());
+    } else {
+      bloc.add(SearchQueryChanged(query));
     }
+
+    // Keep focus in the search field after submitting
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _searchFocusNode.requestFocus();
+      }
+    });
   }
 
   @override
@@ -172,7 +180,7 @@ class _SearchBarState extends State<SearchBar> {
           // Previous result button
           IconButton(
             icon: const Icon(Icons.keyboard_arrow_up, size: 20),
-            tooltip: 'Previous (Shift+Enter)',
+            tooltip: 'Previous',
             onPressed: canNavigate ? () => context.read<PdfViewerBloc>().add(const SearchPreviousRequested()) : null,
             padding: const EdgeInsets.all(8),
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
