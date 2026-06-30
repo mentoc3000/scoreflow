@@ -109,6 +109,14 @@ class _TabbedViewerContent extends StatefulWidget {
 }
 
 class _TabbedViewerContentState extends State<_TabbedViewerContent> {
+  // When a document load is awaited for a tab switch, these hold a flag and the
+  // saved state to apply once it finishes loading. Captured up front so the
+  // continuous tab-state updater can't overwrite it. A boolean (rather than a
+  // file path) is used because PdfViewerLoaded reports the resolved bookmark
+  // path, which can differ from the tab's stored path.
+  bool _awaitingRestore = false;
+  TabState? _pendingRestoreState;
+
   @override
   void initState() {
     super.initState();
@@ -134,37 +142,21 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
 
         final DocumentTab docTab = widget.tabState.activeTab! as DocumentTab;
         final PdfViewerState pdfState = context.read<PdfViewerBloc>().state;
+        // Capture the saved state now, before any load emits a fresh
+        // PdfViewerLoaded that the tab-state updater would persist over it.
+        final TabState? savedState = widget.tabState.tabStates[docTab.id];
 
-        // Only load if:
-        // 1. No document is currently loaded OR loading, AND
-        // 2. The loaded document is different from the active tab
-        if (pdfState is PdfViewerInitial) {
-          // No document loaded at all, load the active tab's document
-          context.read<PdfViewerBloc>().add(RecentFileOpened(docTab.filePath));
-
-          // After loading, restore saved state if it exists
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (!mounted) return;
-            final PdfViewerState newState = context.read<PdfViewerBloc>().state;
-            if (newState is PdfViewerLoaded) {
-              _restoreTabState(docTab.id, newState);
-            }
-          });
-        } else if (pdfState is PdfViewerLoaded && pdfState.filePath != docTab.filePath) {
-          // Different document is loaded, switch to active tab's document
-          context.read<PdfViewerBloc>().add(RecentFileOpened(docTab.filePath));
-
-          // After loading, restore saved state
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (!mounted) return;
-            final PdfViewerState newState = context.read<PdfViewerBloc>().state;
-            if (newState is PdfViewerLoaded) {
-              _restoreTabState(docTab.id, newState);
-            }
-          });
-        } else if (pdfState is PdfViewerLoaded && pdfState.filePath == docTab.filePath) {
+        if (pdfState is PdfViewerLoaded && pdfState.filePath == docTab.filePath) {
           // Same document is already loaded, just restore the tab's saved state
-          _restoreTabState(docTab.id, pdfState);
+          _restoreTabState(savedState, pdfState);
+        } else if (pdfState is PdfViewerInitial ||
+            (pdfState is PdfViewerLoaded && pdfState.filePath != docTab.filePath)) {
+          // Need to load the document. Arm a one-shot restore that fires when
+          // the awaited document finishes loading (see the build() listener),
+          // instead of racing a fixed delay.
+          _awaitingRestore = true;
+          _pendingRestoreState = savedState;
+          context.read<PdfViewerBloc>().add(RecentFileOpened(docTab.filePath));
         }
         // If PdfViewerLoading, do nothing - let it finish loading
       });
@@ -180,20 +172,18 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
     }
   }
 
-  /// Restores the saved state for a tab
-  void _restoreTabState(String tabId, PdfViewerLoaded currentState) {
-    final TabState? savedState = widget.tabState.tabStates[tabId];
-    if (savedState != null) {
-      // Restore saved state
-      if (savedState.currentPage != currentState.currentPage) {
-        context.read<PdfViewerBloc>().add(PageNumberChanged(savedState.currentPage));
-      }
-      if (savedState.isBookmarkSidebarOpen != currentState.isBookmarkSidebarOpen) {
-        context.read<PdfViewerBloc>().add(const BookmarkSidebarToggled());
-      }
-      if (savedState.isDistractionFreeMode != currentState.isDistractionFreeMode) {
-        context.read<PdfViewerBloc>().add(const DistractionFreeModeToggled());
-      }
+  /// Applies a tab's saved state on top of the freshly loaded document.
+  void _restoreTabState(TabState? savedState, PdfViewerLoaded currentState) {
+    if (savedState == null) return;
+
+    if (savedState.currentPage != currentState.currentPage) {
+      context.read<PdfViewerBloc>().add(PageNumberChanged(savedState.currentPage));
+    }
+    if (savedState.isBookmarkSidebarOpen != currentState.isBookmarkSidebarOpen) {
+      context.read<PdfViewerBloc>().add(const BookmarkSidebarToggled());
+    }
+    if (savedState.isDistractionFreeMode != currentState.isDistractionFreeMode) {
+      context.read<PdfViewerBloc>().add(const DistractionFreeModeToggled());
     }
   }
 
@@ -207,8 +197,29 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
         Expanded(
           child: BlocListener<PdfViewerBloc, PdfViewerState>(
             listener: (BuildContext context, PdfViewerState pdfState) {
-              // Update tab state when PDF viewer state changes
-              if (pdfState is PdfViewerLoaded && widget.tabState.activeTabId != null) {
+              // If an awaited load failed, abandon the pending restore so it
+              // can't later be applied to a different tab's document.
+              if (pdfState is PdfViewerError) {
+                _awaitingRestore = false;
+                _pendingRestoreState = null;
+                return;
+              }
+
+              if (pdfState is! PdfViewerLoaded) return;
+
+              // One-shot: a tab switch was waiting on a document to load.
+              // Apply the saved state and skip persisting this transient state,
+              // since the restore will emit the corrected state right after.
+              if (_awaitingRestore) {
+                final TabState? toRestore = _pendingRestoreState;
+                _awaitingRestore = false;
+                _pendingRestoreState = null;
+                _restoreTabState(toRestore, pdfState);
+                return;
+              }
+
+              // Persist the active tab's state when the PDF viewer state changes.
+              if (widget.tabState.activeTabId != null) {
                 final TabState currentTabState = TabState(
                   tabId: widget.tabState.activeTabId!,
                   currentPage: pdfState.currentPage,
