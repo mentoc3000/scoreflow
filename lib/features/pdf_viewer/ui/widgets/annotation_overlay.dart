@@ -98,6 +98,7 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
   bool _isEditing = false;
   late TextEditingController _textController;
   late FocusNode _focusNode;
+  late FocusNode _keyboardFocusNode;
   Offset? _dragOffset;
 
   @override
@@ -105,6 +106,7 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
     super.initState();
     _textController = TextEditingController(text: widget.annotation.text);
     _focusNode = FocusNode();
+    _keyboardFocusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
 
     // Auto-focus if this is a new empty annotation
@@ -128,6 +130,7 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
   void dispose() {
     _focusNode.removeListener(_onFocusChange);
     _focusNode.dispose();
+    _keyboardFocusNode.dispose();
     _textController.dispose();
     super.dispose();
   }
@@ -209,6 +212,8 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
           context
               .read<AnnotationBloc>()
               .add(AnnotationSelected(widget.annotation.id));
+          // Take keyboard focus so the Delete/Backspace shortcut is received.
+          _keyboardFocusNode.requestFocus();
         },
         onDoubleTap: () {
           context
@@ -220,11 +225,13 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
         onPanUpdate: _onDragUpdate,
         onPanEnd: _onDragEnd,
         child: KeyboardListener(
-          focusNode: FocusNode(),
+          focusNode: _keyboardFocusNode,
           onKeyEvent: (event) {
-            // Handle delete key when selected
-            if (widget.isSelected &&
-                !_isEditing &&
+            // Handle delete key while this annotation holds keyboard focus.
+            // KeyboardListener only receives events when its node is focused,
+            // and never consumes them, so page navigation keys still bubble
+            // up to the viewer's keyboard handler.
+            if (!_isEditing &&
                 event is KeyDownEvent &&
                 (event.logicalKey == LogicalKeyboardKey.delete ||
                     event.logicalKey == LogicalKeyboardKey.backspace)) {
