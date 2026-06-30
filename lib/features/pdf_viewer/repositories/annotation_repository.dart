@@ -90,7 +90,11 @@ class AnnotationRepository {
         'annotations': annotations.map((a) => a.toJson()).toList(),
       };
       final String jsonString = const JsonEncoder.withIndent('  ').convert(data);
-      await file.writeAsString(jsonString);
+      // Write to a temp file and rename so an interrupted write can't corrupt
+      // the existing annotations file (rename is atomic on the same volume).
+      final File tempFile = File('${file.path}.tmp');
+      await tempFile.writeAsString(jsonString, flush: true);
+      await tempFile.rename(file.path);
     } catch (e) {
       debugPrint('Error saving annotations: $e');
       rethrow;
