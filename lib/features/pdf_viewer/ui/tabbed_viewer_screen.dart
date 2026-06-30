@@ -188,9 +188,6 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
       if (savedState.currentPage != currentState.currentPage) {
         context.read<PdfViewerBloc>().add(PageNumberChanged(savedState.currentPage));
       }
-      if (savedState.zoomLevel != currentState.zoomLevel) {
-        context.read<PdfViewerBloc>().add(ZoomChanged(savedState.zoomLevel));
-      }
       if (savedState.isBookmarkSidebarOpen != currentState.isBookmarkSidebarOpen) {
         context.read<PdfViewerBloc>().add(const BookmarkSidebarToggled());
       }
@@ -215,7 +212,6 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
                 final TabState currentTabState = TabState(
                   tabId: widget.tabState.activeTabId!,
                   currentPage: pdfState.currentPage,
-                  zoomLevel: pdfState.zoomLevel,
                   isBookmarkSidebarOpen: pdfState.isBookmarkSidebarOpen,
                   searchQuery: pdfState.searchQuery,
                   isDistractionFreeMode: pdfState.isDistractionFreeMode,

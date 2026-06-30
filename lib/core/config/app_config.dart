@@ -25,12 +25,6 @@ class AppConfig {
   static const double pagePadding = 16.0;
   static const int maxNavigationHistory = 50; // Limit navigation history size
 
-  // Zoom Configuration
-  static const double minZoomLevel = 0.25;
-  static const double maxZoomLevel = 4.0;
-  static const double defaultZoomLevel = 1.0;
-  static const double zoomStep = 0.25;
-
   // File Access
   static const Duration fileAccessRetryDelay = Duration(milliseconds: 500);
   static const int maxFileAccessRetries = 1;

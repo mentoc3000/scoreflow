@@ -304,12 +304,11 @@ void main() {
         },
         act: (bloc) {
           final tabId = (bloc.state as TabManagerLoaded).tabs.first.id;
-          bloc.add(TabStateUpdated(TabState(tabId: tabId, currentPage: 5, zoomLevel: 1.5)));
+          bloc.add(TabStateUpdated(TabState(tabId: tabId, currentPage: 5)));
         },
         expect: () => [
           isA<TabManagerLoaded>()
-              .having((s) => s.tabStates[s.tabs.first.id]?.currentPage, 'updated page', 5)
-              .having((s) => s.tabStates[s.tabs.first.id]?.zoomLevel, 'updated zoom', 1.5),
+              .having((s) => s.tabStates[s.tabs.first.id]?.currentPage, 'updated page', 5),
         ],
         verify: (_) {
           verify(() => repository.saveTabStates(any())).called(1);

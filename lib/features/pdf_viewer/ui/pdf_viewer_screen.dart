@@ -310,7 +310,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                     document: state.document,
                                     currentPage: state.currentPage,
                                     totalPages: state.totalPages,
-                                    zoomLevel: state.zoomLevel,
                                     onPageChanged: (int pageNumber) {
                                       context.read<PdfViewerBloc>().add(PageViewChanged(pageNumber));
                                     },
