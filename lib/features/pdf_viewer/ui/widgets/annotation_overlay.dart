@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../bloc/annotation_bloc.dart';
 import '../../bloc/annotation_event.dart';
 import '../../bloc/annotation_state.dart';
+import '../../bloc/annotation_ui_cubit.dart';
 import '../../models/text_annotation.dart';
 
 /// Overlay widget that renders and manages text annotations on a PDF page
@@ -21,34 +22,40 @@ class AnnotationOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Annotation data lives in AnnotationBloc; selection/add-mode live in the
+    // AnnotationUiCubit. Both affect rendering, so watch both.
     return BlocBuilder<AnnotationBloc, AnnotationState>(
-      builder: (context, state) {
+      builder: (context, dataState) {
         final List<TextAnnotation> pageAnnotations =
-            state.getAnnotationsForPage(pageNumber);
+            dataState.getAnnotationsForPage(pageNumber);
 
-        return GestureDetector(
-          behavior: state.isAddMode
-              ? HitTestBehavior.opaque
-              : HitTestBehavior.translucent,
-          onTapUp: state.isAddMode
-              ? (details) => _onTapToAdd(context, details, state)
-              : null,
-          child: SizedBox(
-            width: pageSize.width,
-            height: pageSize.height,
-            child: Stack(
-              children: [
-                // Render each annotation
-                for (final annotation in pageAnnotations)
-                  _AnnotationWidget(
-                    key: ValueKey(annotation.id),
-                    annotation: annotation,
-                    pageSize: pageSize,
-                    isSelected: state.selectedAnnotationId == annotation.id,
-                  ),
-              ],
-            ),
-          ),
+        return BlocBuilder<AnnotationUiCubit, AnnotationUiState>(
+          builder: (context, uiState) {
+            return GestureDetector(
+              behavior: uiState.isAddMode
+                  ? HitTestBehavior.opaque
+                  : HitTestBehavior.translucent,
+              onTapUp: uiState.isAddMode
+                  ? (details) => _onTapToAdd(context, details, uiState)
+                  : null,
+              child: SizedBox(
+                width: pageSize.width,
+                height: pageSize.height,
+                child: Stack(
+                  children: [
+                    // Render each annotation
+                    for (final annotation in pageAnnotations)
+                      _AnnotationWidget(
+                        key: ValueKey(annotation.id),
+                        annotation: annotation,
+                        pageSize: pageSize,
+                        isSelected: uiState.selectedAnnotationId == annotation.id,
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -57,7 +64,7 @@ class AnnotationOverlay extends StatelessWidget {
   void _onTapToAdd(
     BuildContext context,
     TapUpDetails details,
-    AnnotationState state,
+    AnnotationUiState uiState,
   ) {
     // Convert tap position to normalized coordinates (0-1)
     final double x = details.localPosition.dx / pageSize.width;
@@ -70,10 +77,12 @@ class AnnotationOverlay extends StatelessWidget {
       x: x.clamp(0.0, 1.0),
       y: y.clamp(0.0, 1.0),
       text: '',
-      fontSize: state.defaultFontSize,
+      fontSize: uiState.defaultFontSize,
     );
 
     context.read<AnnotationBloc>().add(AnnotationAdded(newAnnotation));
+    // Select the new annotation and leave add mode so it can be edited.
+    context.read<AnnotationUiCubit>().selectNewlyAdded(newAnnotation.id);
   }
 }
 
@@ -154,6 +163,7 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
     // Delete if empty
     if (newText.isEmpty) {
       context.read<AnnotationBloc>().add(AnnotationDeleted(widget.annotation.id));
+      context.read<AnnotationUiCubit>().clearSelectionIfSelected(widget.annotation.id);
     }
   }
 
@@ -209,16 +219,12 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
       top: top,
       child: GestureDetector(
         onTap: () {
-          context
-              .read<AnnotationBloc>()
-              .add(AnnotationSelected(widget.annotation.id));
+          context.read<AnnotationUiCubit>().select(widget.annotation.id);
           // Take keyboard focus so the Delete/Backspace shortcut is received.
           _keyboardFocusNode.requestFocus();
         },
         onDoubleTap: () {
-          context
-              .read<AnnotationBloc>()
-              .add(AnnotationSelected(widget.annotation.id));
+          context.read<AnnotationUiCubit>().select(widget.annotation.id);
           setState(() => _isEditing = true);
           _focusNode.requestFocus();
         },
@@ -238,6 +244,7 @@ class _AnnotationWidgetState extends State<_AnnotationWidget> {
               context
                   .read<AnnotationBloc>()
                   .add(AnnotationDeleted(widget.annotation.id));
+              context.read<AnnotationUiCubit>().clearSelectionIfSelected(widget.annotation.id);
             }
           },
           child: Container(

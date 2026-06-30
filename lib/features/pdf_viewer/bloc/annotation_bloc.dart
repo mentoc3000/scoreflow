@@ -22,10 +22,6 @@ class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
     on<AnnotationAdded>(_onAnnotationAdded);
     on<AnnotationUpdated>(_onAnnotationUpdated);
     on<AnnotationDeleted>(_onAnnotationDeleted);
-    on<AnnotationSelected>(_onAnnotationSelected);
-    on<AddModeToggled>(_onAddModeToggled);
-    on<DefaultFontSizeChanged>(_onDefaultFontSizeChanged);
-    on<SelectedAnnotationFontSizeChanged>(_onSelectedAnnotationFontSizeChanged);
     on<AnnotationsSaveRequested>(_onAnnotationsSaveRequested);
     on<AnnotationsCleared>(_onAnnotationsCleared);
     on<AnnotationUndoRequested>(_onAnnotationUndoRequested);
@@ -49,7 +45,7 @@ class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
   Future<void> _onAnnotationAdded(AnnotationAdded event, Emitter<AnnotationState> emit) async {
     final List<TextAnnotation> updatedAnnotations = [...state.annotations, event.annotation];
 
-    emit(state.copyWith(annotations: updatedAnnotations, selectedAnnotationId: event.annotation.id, isAddMode: false));
+    emit(state.copyWith(annotations: updatedAnnotations));
 
     await _saveAnnotations(emit);
   }
@@ -69,50 +65,7 @@ class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
   Future<void> _onAnnotationDeleted(AnnotationDeleted event, Emitter<AnnotationState> emit) async {
     final List<TextAnnotation> updatedAnnotations = state.annotations.where((a) => a.id != event.annotationId).toList();
 
-    emit(
-      state.copyWith(
-        annotations: updatedAnnotations,
-        clearSelectedAnnotation: state.selectedAnnotationId == event.annotationId,
-      ),
-    );
-
-    await _saveAnnotations(emit);
-  }
-
-  /// Selects an annotation
-  void _onAnnotationSelected(AnnotationSelected event, Emitter<AnnotationState> emit) {
-    if (event.annotationId == null) {
-      emit(state.copyWith(clearSelectedAnnotation: true));
-    } else {
-      emit(state.copyWith(selectedAnnotationId: event.annotationId));
-    }
-  }
-
-  /// Toggles add mode
-  void _onAddModeToggled(AddModeToggled event, Emitter<AnnotationState> emit) {
-    emit(state.copyWith(isAddMode: !state.isAddMode, clearSelectedAnnotation: true));
-  }
-
-  /// Changes default font size
-  void _onDefaultFontSizeChanged(DefaultFontSizeChanged event, Emitter<AnnotationState> emit) {
-    emit(state.copyWith(defaultFontSize: event.fontSize));
-  }
-
-  /// Changes font size of selected annotation
-  Future<void> _onSelectedAnnotationFontSizeChanged(
-    SelectedAnnotationFontSizeChanged event,
-    Emitter<AnnotationState> emit,
-  ) async {
-    if (state.selectedAnnotationId == null) return;
-
-    final List<TextAnnotation> updatedAnnotations = state.annotations.map((a) {
-      if (a.id == state.selectedAnnotationId) {
-        return a.copyWith(fontSize: event.fontSize);
-      }
-      return a;
-    }).toList();
-
-    emit(state.copyWith(annotations: updatedAnnotations, defaultFontSize: event.fontSize));
+    emit(state.copyWith(annotations: updatedAnnotations));
 
     await _saveAnnotations(emit);
   }

@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../bloc/annotation_bloc.dart';
 import '../../bloc/annotation_event.dart';
 import '../../bloc/annotation_state.dart';
+import '../../bloc/annotation_ui_cubit.dart';
+import '../../models/text_annotation.dart';
 
 /// Minimal toolbar for annotation controls
 /// Shows: Add button, font size controls
@@ -16,29 +18,36 @@ class AnnotationToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AnnotationBloc, AnnotationState>(
-      builder: (context, state) {
-        final bool hasSelection = state.selectedAnnotationId != null;
-        final double currentFontSize =
-            state.selectedAnnotation?.fontSize ?? state.defaultFontSize;
-        final AnnotationBloc annotationBloc = context.read<AnnotationBloc>();
-        final bool canUndo = annotationBloc.canUndo;
-        final bool canRedo = annotationBloc.canRedo;
+    // Selection / add-mode / default font size come from the UI cubit; the
+    // annotation data and undo/redo come from the bloc.
+    return BlocBuilder<AnnotationUiCubit, AnnotationUiState>(
+      builder: (context, uiState) {
+        return BlocBuilder<AnnotationBloc, AnnotationState>(
+          builder: (context, dataState) {
+            final String? selectedId = uiState.selectedAnnotationId;
+            final bool hasSelection = selectedId != null;
+            final TextAnnotation? selectedAnnotation = hasSelection
+                ? _findAnnotation(dataState.annotations, selectedId)
+                : null;
+            final double currentFontSize = selectedAnnotation?.fontSize ?? uiState.defaultFontSize;
+            final AnnotationBloc annotationBloc = context.read<AnnotationBloc>();
+            final bool canUndo = annotationBloc.canUndo;
+            final bool canRedo = annotationBloc.canRedo;
 
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Add button
-              _ToolbarButton(
-                icon: Icons.add,
-                label: 'Add',
-                isActive: state.isAddMode,
-                onPressed: () {
-                  context.read<AnnotationBloc>().add(const AddModeToggled());
-                },
-              ),
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Add button
+                  _ToolbarButton(
+                    icon: Icons.add,
+                    label: 'Add',
+                    isActive: uiState.isAddMode,
+                    onPressed: () {
+                      context.read<AnnotationUiCubit>().toggleAddMode();
+                    },
+                  ),
 
               const SizedBox(width: 24),
 
@@ -92,9 +101,7 @@ class AnnotationToolbar extends StatelessWidget {
                 onPressed: () {
                   final double newSize =
                       (currentFontSize - _fontSizeStep).clamp(_minFontSize, _maxFontSize);
-                  context
-                      .read<AnnotationBloc>()
-                      .add(SelectedAnnotationFontSizeChanged(newSize));
+                  _changeSelectedFontSize(context, selectedAnnotation, newSize);
                 },
               ),
 
@@ -126,9 +133,7 @@ class AnnotationToolbar extends StatelessWidget {
                 onPressed: () {
                   final double newSize =
                       (currentFontSize + _fontSizeStep).clamp(_minFontSize, _maxFontSize);
-                  context
-                      .read<AnnotationBloc>()
-                      .add(SelectedAnnotationFontSizeChanged(newSize));
+                  _changeSelectedFontSize(context, selectedAnnotation, newSize);
                 },
               ),
 
@@ -149,16 +154,15 @@ class AnnotationToolbar extends StatelessWidget {
                 label: 'Delete',
                 isEnabled: hasSelection,
                 onPressed: () {
-                  if (state.selectedAnnotationId != null) {
-                    context
-                        .read<AnnotationBloc>()
-                        .add(AnnotationDeleted(state.selectedAnnotationId!));
+                  if (selectedId != null) {
+                    context.read<AnnotationBloc>().add(AnnotationDeleted(selectedId));
+                    context.read<AnnotationUiCubit>().clearSelection();
                   }
                 },
               ),
 
               // Saving indicator
-              if (state.isSaving) ...[
+              if (dataState.isSaving) ...[
                 const SizedBox(width: 16),
                 const SizedBox(
                   width: 16,
@@ -166,11 +170,30 @@ class AnnotationToolbar extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ],
-            ],
-          ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
+  }
+
+  /// Finds an annotation by id, or null if not present.
+  TextAnnotation? _findAnnotation(List<TextAnnotation> annotations, String id) {
+    for (final TextAnnotation annotation in annotations) {
+      if (annotation.id == id) return annotation;
+    }
+    return null;
+  }
+
+  /// Applies a new font size to the selected annotation and remembers it as the
+  /// default for subsequently added annotations.
+  void _changeSelectedFontSize(BuildContext context, TextAnnotation? selected, double newSize) {
+    context.read<AnnotationUiCubit>().setDefaultFontSize(newSize);
+    if (selected != null) {
+      context.read<AnnotationBloc>().add(AnnotationUpdated(selected.copyWith(fontSize: newSize)));
+    }
   }
 }
 

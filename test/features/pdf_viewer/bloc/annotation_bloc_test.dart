@@ -142,12 +142,12 @@ void main() {
       const annotation = TextAnnotation(id: '1', pageNumber: 1, x: 0.5, y: 0.5, text: 'To delete', fontSize: 14.0);
 
       blocTest<AnnotationBloc, AnnotationState>(
-        'deletes annotation and clears selection if selected',
+        'deletes annotation',
         build: () {
           when(() => repository.saveAnnotations(any(), any())).thenAnswer((_) async {});
           return AnnotationBloc(repository: repository);
         },
-        seed: () => const AnnotationState(pdfPath: '/test.pdf', annotations: [annotation], selectedAnnotationId: '1'),
+        seed: () => const AnnotationState(pdfPath: '/test.pdf', annotations: [annotation]),
         act: (bloc) => bloc.add(const AnnotationDeleted('1')),
         wait: const Duration(milliseconds: 600),
         expect: () => [
@@ -157,15 +157,8 @@ void main() {
       );
     });
 
-    // Note: These tests are commented out because selectedAnnotationId is not in props
-    // so it's purely UI state that doesn't affect business logic or undo/redo
-    // group('AnnotationSelected', () {
-    //   blocTest...
-    // });
-
-    // group('AddModeToggled', () {
-    //   blocTest...
-    // });
+    // Selection, add mode, and default font size now live in AnnotationUiCubit
+    // (see annotation_ui_cubit_test.dart), keeping them out of undo/redo history.
 
     group('Undo/Redo', () {
       const annotation1 = TextAnnotation(id: '1', pageNumber: 1, x: 0.5, y: 0.5, text: 'First', fontSize: 14.0);

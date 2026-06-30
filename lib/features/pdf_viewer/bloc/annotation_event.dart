@@ -51,41 +51,6 @@ class AnnotationDeleted extends AnnotationEvent {
   List<Object?> get props => [annotationId];
 }
 
-/// Event to select an annotation
-class AnnotationSelected extends AnnotationEvent {
-  final String? annotationId;
-
-  const AnnotationSelected(this.annotationId);
-
-  @override
-  List<Object?> get props => [annotationId];
-}
-
-/// Event to toggle add mode on/off
-class AddModeToggled extends AnnotationEvent {
-  const AddModeToggled();
-}
-
-/// Event to change the default font size for new annotations
-class DefaultFontSizeChanged extends AnnotationEvent {
-  final double fontSize;
-
-  const DefaultFontSizeChanged(this.fontSize);
-
-  @override
-  List<Object?> get props => [fontSize];
-}
-
-/// Event to change font size of selected annotation
-class SelectedAnnotationFontSizeChanged extends AnnotationEvent {
-  final double fontSize;
-
-  const SelectedAnnotationFontSizeChanged(this.fontSize);
-
-  @override
-  List<Object?> get props => [fontSize];
-}
-
 /// Event to save annotations to file
 class AnnotationsSaveRequested extends AnnotationEvent {
   const AnnotationsSaveRequested();

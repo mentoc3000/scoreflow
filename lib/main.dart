@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/pdf_viewer/bloc/annotation_bloc.dart';
+import 'features/pdf_viewer/bloc/annotation_ui_cubit.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_bloc.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_event.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_state.dart';
@@ -95,6 +96,7 @@ class ScoreFlowApp extends StatelessWidget {
               TabManagerBloc(persistenceRepository: tabPersistenceRepository)..add(const TabsRestoreRequested()),
         ),
         BlocProvider(create: (BuildContext context) => AnnotationBloc(repository: annotationRepository)),
+        BlocProvider(create: (BuildContext context) => AnnotationUiCubit()),
       ],
       child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
         builder: (context, pdfState) {

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/app_config.dart';
 import '../bloc/annotation_bloc.dart';
 import '../bloc/annotation_event.dart';
+import '../bloc/annotation_ui_cubit.dart';
 import '../bloc/pdf_viewer_bloc.dart';
 import '../bloc/pdf_viewer_event.dart';
 import '../bloc/pdf_viewer_state.dart';
@@ -90,7 +91,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           setState(() {
             _isAnnotationToolbarOpen = false;
           });
-          context.read<AnnotationBloc>().add(const AnnotationSelected(null));
+          context.read<AnnotationUiCubit>().clearSelection();
           // Request focus back after closing annotations
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _focusNode.requestFocus();
@@ -179,9 +180,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                     AnnotationsLoadRequested(state.filePath),
                   );
             }
-            // Clear annotations when file is closed
+            // Clear annotations and UI state when file is closed
             if (state is PdfViewerInitial || state is PdfViewerError) {
               context.read<AnnotationBloc>().add(const AnnotationsCleared());
+              context.read<AnnotationUiCubit>().reset();
             }
           },
           child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
@@ -252,7 +254,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                     setState(() {
                                       _isAnnotationToolbarOpen = false;
                                     });
-                                    context.read<AnnotationBloc>().add(const AnnotationSelected(null));
+                                    context.read<AnnotationUiCubit>().clearSelection();
                                     // Request focus back after closing
                                     WidgetsBinding.instance.addPostFrameCallback((_) {
                                       _focusNode.requestFocus();
