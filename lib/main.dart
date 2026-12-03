@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -88,6 +89,13 @@ class ScoreFlowApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final app = MaterialApp(
+      title: 'ScoreFlow',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const TabbedViewerScreen(),
+    );
+
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (BuildContext context) => PdfViewerBloc(recentFilesRepository: recentFilesRepository)),
@@ -100,6 +108,9 @@ class ScoreFlowApp extends StatelessWidget {
       ],
       child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
         builder: (context, pdfState) {
+          if (defaultTargetPlatform != TargetPlatform.macOS) {
+            return app;
+          }
           return PlatformMenuBar(
             menus: [
               PlatformMenu(
@@ -152,12 +163,7 @@ class ScoreFlowApp extends StatelessWidget {
                 ],
               ),
             ],
-            child: MaterialApp(
-              title: 'ScoreFlow',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              home: const TabbedViewerScreen(),
-            ),
+            child: app,
           );
         },
       ),

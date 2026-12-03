@@ -1,32 +1,34 @@
-// This is a basic Flutter widget test for ScoreFlow PDF viewer app.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:scoreflow/main.dart';
 import 'package:scoreflow/features/pdf_viewer/repositories/annotation_repository.dart';
 import 'package:scoreflow/features/pdf_viewer/repositories/recent_files_repository.dart';
 import 'package:scoreflow/features/pdf_viewer/repositories/tab_persistence_repository.dart';
+import 'package:scoreflow/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('ScoreFlow app smoke test', (WidgetTester tester) async {
-    // Initialize SharedPreferences for testing
-    SharedPreferences.setMockInitialValues({});
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final RecentFilesRepository recentFilesRepository =
-        RecentFilesRepository(prefs);
-    final TabPersistenceRepository tabPersistenceRepository =
-        TabPersistenceRepository(prefs);
-    final AnnotationRepository annotationRepository = AnnotationRepository();
+  for (final platform in [TargetPlatform.windows, TargetPlatform.macOS]) {
+    testWidgets(
+      'ScoreFlow opens on ${platform.name}',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        await tester.pumpWidget(
+          ScoreFlowApp(
+            recentFilesRepository: RecentFilesRepository(prefs),
+            tabPersistenceRepository: TabPersistenceRepository(prefs),
+            annotationRepository: AnnotationRepository(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(ScoreFlowApp(
-      recentFilesRepository: recentFilesRepository,
-      tabPersistenceRepository: tabPersistenceRepository,
-      annotationRepository: annotationRepository,
-    ));
-
-    // Verify that the home screen shows up with the Open PDF button
-    expect(find.text('ScoreFlow'), findsOneWidget);
-    expect(find.text('Open PDF'), findsOneWidget);
-  });
+        expect(find.text('Open PDF'), findsOneWidget);
+        expect(
+          find.byType(PlatformMenuBar),
+          platform == TargetPlatform.macOS ? findsOneWidget : findsNothing,
+        );
+      },
+      variant: TargetPlatformVariant({platform}),
+    );
+  }
 }
