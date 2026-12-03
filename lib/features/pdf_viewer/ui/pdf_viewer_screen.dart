@@ -50,7 +50,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
       final PdfViewerBloc bloc = context.read<PdfViewerBloc>();
       final bool isMetaOrCtrl = HardwareKeyboard.instance.isMetaPressed || HardwareKeyboard.instance.isControlPressed;
 
-      // Handle Cmd+Shift+F to toggle distraction-free mode
+      // Handle Cmd/Ctrl+Shift+F to toggle distraction-free mode
       if (event.logicalKey == LogicalKeyboardKey.keyF && isMetaOrCtrl && HardwareKeyboard.instance.isShiftPressed) {
         bloc.add(const DistractionFreeModeToggled());
         return;
@@ -61,6 +61,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         setState(() {
           _isSearchOpen = true;
         });
+        return;
+      }
+
+      // Leave caret movement and undo/redo to the focused text field.
+      final bool editingText =
+          FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
+      if (editingText && event.logicalKey != LogicalKeyboardKey.escape) {
         return;
       }
 
@@ -162,6 +169,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isWindows = Theme.of(context).platform == TargetPlatform.windows;
+    final String bookmarksShortcut = isWindows ? 'Ctrl+B' : '⌘B';
+    final String focusShortcut = isWindows ? 'Ctrl+Shift+F' : '⌘⇧F';
+
     return KeyboardListener(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
@@ -345,7 +356,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                   onPressed: () {
                                     context.read<PdfViewerBloc>().add(const BookmarkSidebarToggled());
                                   },
-                                  tooltip: state.isBookmarkSidebarOpen ? 'Hide bookmarks (⌘B)' : 'Show bookmarks (⌘B)',
+                                  tooltip: state.isBookmarkSidebarOpen
+                                      ? 'Hide bookmarks ($bookmarksShortcut)'
+                                      : 'Show bookmarks ($bookmarksShortcut)',
                                   isSelected: state.isBookmarkSidebarOpen,
                                 ),
                                 const SizedBox(width: 8),
@@ -398,15 +411,26 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-                              child: const Text(
-                                'Focus Mode • Press ⌘⇧F or Esc to exit',
-                                style: TextStyle(color: Colors.white, fontSize: 14),
+                              child: Text(
+                                'Focus Mode • Press $focusShortcut or Esc to exit',
+                                style: const TextStyle(color: Colors.white, fontSize: 14),
                               ),
                             ),
                           ),
                         ),
                       ),
                   ],
+                ),
+              );
+            }
+
+            if (state is PdfViewerError) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(state.message, textAlign: TextAlign.center),
+                  ),
                 ),
               );
             }

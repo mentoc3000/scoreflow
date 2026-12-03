@@ -150,6 +150,7 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
           // Same document is already loaded, just restore the tab's saved state
           _restoreTabState(savedState, pdfState);
         } else if (pdfState is PdfViewerInitial ||
+            pdfState is PdfViewerError ||
             (pdfState is PdfViewerLoaded && pdfState.filePath != docTab.filePath)) {
           // Need to load the document. Arm a one-shot restore that fires when
           // the awaited document finishes loading (see the build() listener),

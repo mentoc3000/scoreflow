@@ -18,6 +18,8 @@ class AnnotationToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isWindows = Theme.of(context).platform == TargetPlatform.windows;
+
     // Selection / add-mode / default font size come from the UI cubit; the
     // annotation data and undo/redo come from the bloc.
     return BlocBuilder<AnnotationUiCubit, AnnotationUiState>(
@@ -63,7 +65,7 @@ class AnnotationToolbar extends StatelessWidget {
               // Undo button
               _ToolbarButton(
                 icon: Icons.undo,
-                label: 'Undo (⌘Z)',
+                label: isWindows ? 'Undo (Ctrl+Z)' : 'Undo (⌘Z)',
                 isEnabled: canUndo,
                 onPressed: () {
                   context.read<AnnotationBloc>().add(const AnnotationUndoRequested());
@@ -75,7 +77,7 @@ class AnnotationToolbar extends StatelessWidget {
               // Redo button
               _ToolbarButton(
                 icon: Icons.redo,
-                label: 'Redo (⌘⇧Z)',
+                label: isWindows ? 'Redo (Ctrl+Shift+Z)' : 'Redo (⌘⇧Z)',
                 isEnabled: canRedo,
                 onPressed: () {
                   context.read<AnnotationBloc>().add(const AnnotationRedoRequested());

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -62,8 +63,8 @@ Future<void> _initializePdfrxCache() async {
       }
       return cacheDir;
     } else if (Platform.isWindows) {
-      final String temp = Platform.environment['TEMP'] ?? '';
-      final String cacheDir = path.join(temp, 'scoreflow', 'pdfrx_cache');
+      final Directory cache = await getApplicationCacheDirectory();
+      final String cacheDir = path.join(cache.path, 'pdfrx_cache');
       final Directory dir = Directory(cacheDir);
       if (!await dir.exists()) {
         await dir.create(recursive: true);
