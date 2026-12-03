@@ -183,22 +183,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           // Request focus when user taps anywhere in the viewer
           _focusNode.requestFocus();
         },
-        child: BlocListener<PdfViewerBloc, PdfViewerState>(
-          listener: (context, state) {
-            // Load annotations when PDF is loaded
-            if (state is PdfViewerLoaded) {
-              context.read<AnnotationBloc>().add(
-                    AnnotationsLoadRequested(state.filePath),
-                  );
-            }
-            // Clear annotations and UI state when file is closed
-            if (state is PdfViewerInitial || state is PdfViewerError) {
-              context.read<AnnotationBloc>().add(const AnnotationsCleared());
-              context.read<AnnotationUiCubit>().reset();
-            }
-          },
-          child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
-            builder: (BuildContext context, PdfViewerState state) {
+        child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
+          builder: (BuildContext context, PdfViewerState state) {
             if (state is PdfViewerLoading) {
               return Scaffold(
                 appBar: AppBar(
@@ -438,7 +424,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
             // Fallback for unexpected states
             return const Scaffold(body: Center(child: Text('Unexpected state')));
           },
-          ),
         ),
       ),
     );

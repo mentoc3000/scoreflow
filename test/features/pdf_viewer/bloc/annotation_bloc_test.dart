@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:path/path.dart' as path;
 import 'package:scoreflow/features/pdf_viewer/bloc/annotation_bloc.dart';
 import 'package:scoreflow/features/pdf_viewer/bloc/annotation_event.dart';
 import 'package:scoreflow/features/pdf_viewer/bloc/annotation_state.dart';
@@ -110,6 +113,37 @@ void main() {
       );
     });
 
+    test('switching documents flushes the edited PDF before loading the next', () async {
+      final directory = await Directory.systemTemp.createTemp('scoreflow');
+      addTearDown(() => directory.delete(recursive: true));
+      final firstPdf = path.join(directory.path, 'first.pdf');
+      final nextPdf = path.join(directory.path, 'next.pdf');
+      final disk = AnnotationRepository(supportDirectory: directory);
+      const first = TextAnnotation(id: '1', pageNumber: 1, x: 0.5, y: 0.5, text: 'Before');
+      final edited = first.copyWith(text: 'After');
+      final other = first.copyWith(text: 'Other document');
+      await disk.saveAnnotations(firstPdf, [first]);
+      await disk.saveAnnotations(nextPdf, [other]);
+
+      final bloc = AnnotationBloc(repository: disk);
+      addTearDown(bloc.close);
+      final firstLoaded = bloc.stream.firstWhere((state) => state.annotations.contains(first));
+      bloc.add(AnnotationsLoadRequested(firstPdf));
+      await firstLoaded;
+
+      final editVisible = bloc.stream.firstWhere((state) => state.annotations.contains(edited));
+      bloc.add(AnnotationUpdated(edited));
+      await editVisible;
+
+      final nextLoaded = bloc.stream.firstWhere((state) => state.annotations.contains(other));
+      bloc.add(AnnotationsLoadRequested(nextPdf));
+      await nextLoaded;
+
+      expect(await disk.loadAnnotations(firstPdf), [edited]);
+      expect(await disk.loadAnnotations(nextPdf), [other]);
+      expect(bloc.canUndo, isFalse);
+    });
+
     group('AnnotationUpdated', () {
       const initialAnnotation = TextAnnotation(
         id: '1',
@@ -183,6 +217,9 @@ void main() {
           // After undo - annotations back to empty
           const AnnotationState(pdfPath: '/test.pdf', annotations: []),
         ],
+        verify: (_) {
+          verify(() => repository.saveAnnotations('/test.pdf', [])).called(1);
+        },
       );
     });
   });

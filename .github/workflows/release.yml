@@ -19,7 +19,7 @@ jobs:
     steps:
       - name: Resolve version from tag
         id: resolve
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         shell: bash
         run: |
           version=${GITHUB_REF_NAME#v}

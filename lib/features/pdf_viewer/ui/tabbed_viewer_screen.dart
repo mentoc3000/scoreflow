@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../bloc/annotation_bloc.dart';
+import '../bloc/annotation_event.dart';
+import '../bloc/annotation_ui_cubit.dart';
 import '../bloc/pdf_viewer_bloc.dart';
 import '../bloc/pdf_viewer_event.dart';
 import '../bloc/pdf_viewer_state.dart';
@@ -19,36 +22,36 @@ class TabbedViewerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocListener<PdfViewerBloc, PdfViewerState>(
+      listenWhen: (previous, current) =>
+          current is PdfViewerInitial ||
+          current is PdfViewerError ||
+          (current is PdfViewerLoaded &&
+              (previous is! PdfViewerLoaded || current.filePath != previous.filePath)),
       listener: (BuildContext context, PdfViewerState pdfState) {
-        // When a document is loaded, transform the active home tab into a document tab
-        if (pdfState is PdfViewerLoaded) {
-          final TabManagerState tabState = context.read<TabManagerBloc>().state;
+        context.read<AnnotationUiCubit>().reset();
+        final annotations = context.read<AnnotationBloc>();
+        if (pdfState is! PdfViewerLoaded) {
+          annotations.add(const AnnotationsCleared());
+          return;
+        }
+        annotations.add(AnnotationsLoadRequested(pdfState.filePath));
 
-          if (tabState is TabManagerLoaded) {
-            final BaseTab? activeTab = tabState.activeTab;
+        final tabState = context.read<TabManagerBloc>().state;
+        if (tabState is! TabManagerLoaded) return;
+        final activeTab = tabState.activeTab;
+        if (activeTab is! HomeTab) return;
 
-            // First, check if this file is already open in another tab
-            final BaseTab? existingTab = tabState.tabs.cast<BaseTab?>().firstWhere(
-              (tab) =>
-                  tab != null && tab is DocumentTab && tab.filePath == pdfState.filePath && tab.id != activeTab?.id,
-              orElse: () => null,
-            );
-
-            if (existingTab != null) {
-              // File is already open in another tab, switch to it
-              context.read<TabManagerBloc>().add(TabSwitched(existingTab.id));
-              return;
-            }
-
-            // If the active tab is a home tab, transform it into a document tab
-            if (activeTab != null && activeTab is HomeTab) {
-              // Create a new document tab to replace the home tab
-              final DocumentTab documentTab = DocumentTab.fromPath(pdfState.filePath);
-
-              // Update the tab manager - use the same ID to replace the home tab
-              context.read<TabManagerBloc>().add(TabOpened(documentTab.copyWith(id: activeTab.id)));
-            }
-          }
+        // Resolve duplicate opens from Home without changing a selected document tab.
+        final existingTab = tabState.tabs
+            .whereType<DocumentTab>()
+            .where((tab) => tab.filePath == pdfState.filePath)
+            .firstOrNull;
+        final tabManager = context.read<TabManagerBloc>();
+        if (existingTab != null) {
+          tabManager.add(TabSwitched(existingTab.id));
+        } else {
+          final documentTab = DocumentTab.fromPath(pdfState.filePath);
+          tabManager.add(TabOpened(documentTab.copyWith(id: activeTab.id)));
         }
       },
       child: BlocBuilder<TabManagerBloc, TabManagerState>(
@@ -116,6 +119,7 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
   // path, which can differ from the tab's stored path.
   bool _awaitingRestore = false;
   TabState? _pendingRestoreState;
+  bool _deferredDocumentLoad = false;
 
   @override
   void initState() {
@@ -135,6 +139,7 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
 
   /// Loads the active tab's document and restores its state
   void _loadActiveTabDocument() {
+    _deferredDocumentLoad = false;
     // Only if it's not a home tab
     if (widget.tabState.activeTab != null && widget.tabState.activeTab is DocumentTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -158,8 +163,9 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
           _awaitingRestore = true;
           _pendingRestoreState = savedState;
           context.read<PdfViewerBloc>().add(RecentFileOpened(docTab.filePath));
+        } else if (pdfState is PdfViewerLoading) {
+          _deferredDocumentLoad = true;
         }
-        // If PdfViewerLoading, do nothing - let it finish loading
       });
     } else if (widget.tabState.activeTab is HomeTab) {
       // Switching to home tab - close any open PDF
@@ -198,6 +204,14 @@ class _TabbedViewerContentState extends State<_TabbedViewerContent> {
         Expanded(
           child: BlocListener<PdfViewerBloc, PdfViewerState>(
             listener: (BuildContext context, PdfViewerState pdfState) {
+              if (_deferredDocumentLoad &&
+                  (pdfState is PdfViewerLoaded || pdfState is PdfViewerError)) {
+                _awaitingRestore = false;
+                _pendingRestoreState = null;
+                _loadActiveTabDocument();
+                return;
+              }
+
               // If an awaited load failed, abandon the pending restore so it
               // can't later be applied to a different tab's document.
               if (pdfState is PdfViewerError) {
