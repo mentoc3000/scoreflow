@@ -37,3 +37,7 @@ jobs:
 
       - name: Build macOS app
         run: flutter build macos
+
+  windows:
+    name: Test and Build Windows
+    uses: ./.github/workflows/build-windows.yml

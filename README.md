@@ -1,10 +1,10 @@
 # ScoreFlow - PDF Viewer for Sheet Music
 
-A macOS PDF viewer application built with Flutter, focused on displaying sheet music with simple and efficient navigation.
+A macOS and Windows desktop PDF viewer built with Flutter, focused on displaying sheet music with simple and efficient navigation.
 
 ## Features
 
-- **PDF File Opening**: Open PDF files using native macOS file picker
+- **PDF File Opening**: Open PDF files using native file picker
 - **Recent Files**: Automatically track and display recently opened files
 - **Multiple Tabs**: Open several documents at once and switch or reorder tabs
 - **Multi-Page View**: View pages side by side (book spread) for better context
@@ -41,36 +41,25 @@ lib/
 - **shared_preferences**: Local storage for recent files
 - **equatable**: Value equality for better state management
 
-## Running the Application
+## Install ScoreFlow
 
-### Prerequisites
+- **macOS** — Download `scoreflow-macos.dmg` from [GitHub Releases](https://github.com/mentoc3000/scoreflow/releases) and drag `scoreflow.app` into Applications.
+- **Windows 11 x64** — Download the unsigned `scoreflow-windows-x64.zip` from the same release. Install the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) if it is missing. Extract the entire ZIP, then run `scoreflow.exe` from the extracted folder.
 
-- Flutter SDK (3.10.1 or higher)
-- macOS development environment
-- Xcode (for macOS builds)
+## Build from Source
 
-### Installation
+Use Flutter 3.38.3 with Dart 3.10.1.
 
-1. Install dependencies:
+### macOS
 
-    ```bash
-    flutter pub get
-    ```
+Install Xcode and CocoaPods, then run `flutter pub get`. Use `flutter run -d macos` for development or `flutter build macos --release` to produce `build/macos/Build/Products/Release/scoreflow.app`.
 
-2. Run on macOS:
+### Windows
 
-    ```bash
-    flutter run -d macos
-    ```
-
-### Building for Release
-
-```bash
-flutter build macos --release
-```
-
-The built app will be available at:
-`build/macos/Build/Products/Release/scoreflow.app`
+1. Install Visual Studio 2022 with the **Desktop development with C++** workload.
+2. Enable [Developer Mode](https://learn.microsoft.com/en-us/windows/advanced-settings/developer-mode) on the build machine for the PDFium build's symbolic links.
+3. Run `flutter doctor -v` to verify the toolchain, then run `flutter pub get` and `flutter run -d windows`.
+4. Run `flutter build windows --release` on Windows x64. The output is in `build/windows/x64/runner/Release/`. Keep the executable, DLLs, and `data/` directory together.
 
 ## Usage
 
@@ -87,6 +76,10 @@ The built app will be available at:
 - **Arrow Keys**: Left/Up for previous page, Right/Down for next page
 - **Page Up**: Go to previous page
 - **Page Down**: Go to next page
+- **Ctrl+F on Windows / Command+F on macOS**: Search within the PDF
+- **Ctrl+B on Windows / Command+B on macOS**: Toggle the outline sidebar
+- **Ctrl+Shift+F on Windows / Command+Shift+F on macOS**: Toggle focus mode. Press **Esc** to exit it.
+- **Ctrl+Z / Ctrl+Shift+Z on Windows** and **Command+Z / Command+Shift+Z on macOS**: Undo and redo annotations
 
 **Mouse/Trackpad:**
 
@@ -121,9 +114,9 @@ This two-page spread layout is perfect for sheet music where you want to see bot
 - Click the back arrow in the top-left corner
 - Returns to the home screen showing recent files
 
-## File Permissions
+## macOS File Permissions
 
-The app requires file access permissions to open PDF files. These are configured in:
+The macOS app requires file access permissions to open PDF files. These are configured in:
 
 - `macos/Runner/DebugProfile.entitlements`
 - `macos/Runner/Release.entitlements`
