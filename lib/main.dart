@@ -1,14 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/pdf_viewer/bloc/annotation_bloc.dart';
+import 'features/pdf_viewer/bloc/annotation_ui_cubit.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_bloc.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_event.dart';
 import 'features/pdf_viewer/bloc/pdf_viewer_state.dart';
@@ -60,8 +63,8 @@ Future<void> _initializePdfrxCache() async {
       }
       return cacheDir;
     } else if (Platform.isWindows) {
-      final String temp = Platform.environment['TEMP'] ?? '';
-      final String cacheDir = path.join(temp, 'scoreflow', 'pdfrx_cache');
+      final Directory cache = await getApplicationCacheDirectory();
+      final String cacheDir = path.join(cache.path, 'pdfrx_cache');
       final Directory dir = Directory(cacheDir);
       if (!await dir.exists()) {
         await dir.create(recursive: true);
@@ -87,6 +90,13 @@ class ScoreFlowApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final app = MaterialApp(
+      title: 'ScoreFlow',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      home: const TabbedViewerScreen(),
+    );
+
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (BuildContext context) => PdfViewerBloc(recentFilesRepository: recentFilesRepository)),
@@ -95,9 +105,13 @@ class ScoreFlowApp extends StatelessWidget {
               TabManagerBloc(persistenceRepository: tabPersistenceRepository)..add(const TabsRestoreRequested()),
         ),
         BlocProvider(create: (BuildContext context) => AnnotationBloc(repository: annotationRepository)),
+        BlocProvider(create: (BuildContext context) => AnnotationUiCubit()),
       ],
       child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
         builder: (context, pdfState) {
+          if (defaultTargetPlatform != TargetPlatform.macOS) {
+            return app;
+          }
           return PlatformMenuBar(
             menus: [
               PlatformMenu(
@@ -150,12 +164,7 @@ class ScoreFlowApp extends StatelessWidget {
                 ],
               ),
             ],
-            child: MaterialApp(
-              title: 'ScoreFlow',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              home: const TabbedViewerScreen(),
-            ),
+            child: app,
           );
         },
       ),

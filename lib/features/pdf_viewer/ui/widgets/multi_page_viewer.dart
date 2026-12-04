@@ -26,7 +26,6 @@ class MultiPageViewer extends StatefulWidget {
   final int totalPages;
   final Function(int) onPageChanged;
   final Function(int)? onLinkTap;
-  final double zoomLevel;
 
   const MultiPageViewer({
     super.key,
@@ -35,7 +34,6 @@ class MultiPageViewer extends StatefulWidget {
     required this.totalPages,
     required this.onPageChanged,
     this.onLinkTap,
-    this.zoomLevel = 1.0,
   });
 
   @override
@@ -120,14 +118,6 @@ class _MultiPageViewerState extends State<MultiPageViewer> {
       final bool goingForward = widget.currentPage > oldWidget.currentPage;
       _scrollToPage(widget.currentPage, animate: true, goingForward: goingForward);
       _updateVisiblePages(widget.currentPage);
-    }
-
-    // Handle zoom level changes
-    if (oldWidget.zoomLevel != widget.zoomLevel && _pageWidth > 0) {
-      // Recalculate scroll position after zoom change
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollToPage(widget.currentPage, animate: false);
-      });
     }
   }
 
@@ -295,10 +285,9 @@ class _MultiPageViewerState extends State<MultiPageViewer> {
           builder: (context, constraints) {
             // Calculate page width based on available height and actual PDF page aspect ratio
             final double availableHeight = constraints.maxHeight - (2 * AppConfig.pagePadding);
-            final double basePageWidth = availableHeight * pageAspectRatio; // Width based on actual aspect ratio
-            final double pageWidth = basePageWidth * widget.zoomLevel; // Apply zoom level
+            final double pageWidth = availableHeight * pageAspectRatio; // Width based on actual aspect ratio
 
-            // Detect page width change (screen resize or zoom) and update scroll position
+            // Detect page width change (screen resize) and update scroll position
             if (pageWidth != _lastPageWidth) {
               final bool isFirstLayout = _lastPageWidth == 0;
               _lastPageWidth = pageWidth;
@@ -324,7 +313,7 @@ class _MultiPageViewerState extends State<MultiPageViewer> {
                   });
                 });
               } else {
-                // For resize/zoom, update scroll position immediately
+                // For resize, update scroll position immediately
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (_pendingScrollPage != null) {
                     _scrollToPage(_pendingScrollPage!, animate: _pendingScrollAnimate);

@@ -4,13 +4,37 @@ on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    name: Build and Release macOS
+  version:
+    name: Resolve release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      windows-build-name: ${{ steps.resolve.outputs.windows-build-name }}
+    steps:
+      - name: Resolve version from tag
+        id: resolve
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          windows_build_name=${version%%[-+]*}
+          if [[ ! "$windows_build_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a release tag with a major.minor.patch version."
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "windows-build-name=$windows_build_name"
+          } >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: Package macOS
     runs-on: macos-latest
 
     steps:
@@ -56,28 +80,66 @@ jobs:
           ls -lh scoreflow-macos.dmg
           echo "DMG file size: $(du -h scoreflow-macos.dmg | cut -f1)"
 
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v4
         with:
-          name: ScoreFlow v${{ steps.version.outputs.VERSION }}
-          body: |
-            ## ScoreFlow v${{ steps.version.outputs.VERSION }}
+          name: scoreflow-macos
+          path: scoreflow-macos.dmg
+          if-no-files-found: error
 
-            ### Installation
-            1. Download `scoreflow-macos.dmg`
-            2. Open the DMG file
-            3. Drag `scoreflow.app` to the Applications folder
-            4. Right-click and select "Open" the first time to bypass Gatekeeper
+  windows:
+    name: Package Windows
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      build-name: ${{ needs.version.outputs.windows-build-name }}
+
+  release:
+    name: Collect release assets
+    needs: [version, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download Windows and macOS assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: scoreflow-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Verify release assets
+        run: |
+          test -s release-assets/scoreflow-macos.dmg
+          test -s release-assets/scoreflow-windows-x64.zip
+          sha256sum release-assets/scoreflow-macos.dmg release-assets/scoreflow-windows-x64.zip
+
+      - name: Stage draft GitHub release
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ScoreFlow v${{ needs.version.outputs.version }}
+          body: |
+            ## ScoreFlow v${{ needs.version.outputs.version }}
+
+            ### Windows 11 x64
+            1. Install the [Microsoft Visual C++ v14 x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/) if needed.
+            2. Extract the full contents of `scoreflow-windows-x64.zip`.
+            3. Run `scoreflow.exe` from the extracted folder. This build is unsigned.
+
+            ### macOS
+            1. Download and open `scoreflow-macos.dmg`.
+            2. Drag `scoreflow.app` to the Applications folder.
+            3. Right-click and select "Open" the first time to bypass Gatekeeper.
 
             ### Changes
             See the commit history for details of changes in this release.
           files: |
-            scoreflow-macos.dmg
-          draft: false
+            release-assets/scoreflow-macos.dmg
+            release-assets/scoreflow-windows-x64.zip
+          fail_on_unmatched_files: true
+          draft: true
           prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

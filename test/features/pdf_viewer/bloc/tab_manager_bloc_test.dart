@@ -19,6 +19,7 @@ void main() {
       // Default stubs
       when(() => repository.loadTabs()).thenAnswer((_) async => []);
       when(() => repository.loadTabStates()).thenAnswer((_) async => {});
+      when(() => repository.loadActiveTabId()).thenAnswer((_) async => null);
       when(() => repository.saveTabs(any())).thenAnswer((_) async {});
       when(() => repository.saveTabStates(any())).thenAnswer((_) async {});
       when(() => repository.saveActiveTabId(any())).thenAnswer((_) async {});
@@ -66,6 +67,38 @@ void main() {
               .having((s) => s.tabs.length, 'tabs length', 2)
               .having((s) => s.tabStates.length, 'states length', 2),
         ],
+      );
+
+      blocTest<TabManagerBloc, TabManagerState>(
+        'restores the previously active tab',
+        build: () {
+          final savedTabs = [HomeTab.create(), DocumentTab.fromPath('/test.pdf')];
+          when(() => repository.loadTabs()).thenAnswer((_) async => savedTabs);
+          when(() => repository.loadTabStates()).thenAnswer((_) async => {});
+          when(() => repository.loadActiveTabId()).thenAnswer((_) async => savedTabs[1].id);
+          return TabManagerBloc(persistenceRepository: repository);
+        },
+        act: (bloc) => bloc.add(const TabsRestoreRequested()),
+        verify: (bloc) {
+          final state = bloc.state as TabManagerLoaded;
+          expect(state.activeTabId, state.tabs[1].id);
+        },
+      );
+
+      blocTest<TabManagerBloc, TabManagerState>(
+        'falls back to first tab when saved active id is missing',
+        build: () {
+          final savedTabs = [HomeTab.create(), DocumentTab.fromPath('/test.pdf')];
+          when(() => repository.loadTabs()).thenAnswer((_) async => savedTabs);
+          when(() => repository.loadTabStates()).thenAnswer((_) async => {});
+          when(() => repository.loadActiveTabId()).thenAnswer((_) async => 'no_such_tab');
+          return TabManagerBloc(persistenceRepository: repository);
+        },
+        act: (bloc) => bloc.add(const TabsRestoreRequested()),
+        verify: (bloc) {
+          final state = bloc.state as TabManagerLoaded;
+          expect(state.activeTabId, state.tabs.first.id);
+        },
       );
 
       blocTest<TabManagerBloc, TabManagerState>(
@@ -271,12 +304,11 @@ void main() {
         },
         act: (bloc) {
           final tabId = (bloc.state as TabManagerLoaded).tabs.first.id;
-          bloc.add(TabStateUpdated(TabState(tabId: tabId, currentPage: 5, zoomLevel: 1.5)));
+          bloc.add(TabStateUpdated(TabState(tabId: tabId, currentPage: 5)));
         },
         expect: () => [
           isA<TabManagerLoaded>()
-              .having((s) => s.tabStates[s.tabs.first.id]?.currentPage, 'updated page', 5)
-              .having((s) => s.tabStates[s.tabs.first.id]?.zoomLevel, 'updated zoom', 1.5),
+              .having((s) => s.tabStates[s.tabs.first.id]?.currentPage, 'updated page', 5),
         ],
         verify: (_) {
           verify(() => repository.saveTabStates(any())).called(1);

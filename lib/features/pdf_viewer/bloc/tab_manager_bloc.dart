@@ -44,8 +44,12 @@ class TabManagerBloc extends Bloc<TabManagerEvent, TabManagerState> {
           ),
         );
       } else {
-        // Set the first tab as active
-        emit(TabManagerLoaded(tabs: tabs, activeTabId: tabs.first.id, tabStates: tabStates));
+        // Restore the previously active tab, falling back to the first tab if
+        // the saved id is missing or no longer present.
+        final String? savedActiveTabId = await _persistenceRepository.loadActiveTabId();
+        final bool savedTabExists = tabs.any((tab) => tab.id == savedActiveTabId);
+        final String activeTabId = savedTabExists ? savedActiveTabId! : tabs.first.id;
+        emit(TabManagerLoaded(tabs: tabs, activeTabId: activeTabId, tabStates: tabStates));
       }
     } catch (e) {
       emit(TabManagerError('Failed to restore tabs: ${e.toString()}'));

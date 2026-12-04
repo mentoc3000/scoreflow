@@ -66,7 +66,6 @@ Tests for PDF document viewing and navigation:
 - **Recent files**: Loading and error handling for recent files list
 - **Page navigation**: Next/prev page, page validation, boundary checks
 - **Navigation history**: Bounded history (max 50 entries), back/forward navigation
-- **Zoom controls**: Zoom in/out/reset, clamping to min/max values
 - **Search**: Query changes, clearing, cancellation, result validation
 - **Toggles**: Bookmark sidebar, distraction-free mode
 - **Validation**: Page number bounds checking for all navigation types
@@ -74,7 +73,6 @@ Tests for PDF document viewing and navigation:
 **Key scenarios tested:**
 - Navigation history doesn't grow unbounded
 - Page numbers are validated before navigation
-- Zoom levels are clamped to configured min/max
 - Search properly clears when closed or query is empty
 - Invalid page numbers in search results are caught
 
@@ -85,7 +83,7 @@ Tests for multi-tab document management:
 - **Opening tabs**: Adding new tabs, preventing duplicates
 - **Closing tabs**: Removing tabs, creating home tab when empty
 - **Switching tabs**: Changing active tab, validating existence
-- **State persistence**: Saving/loading tab state (page, zoom, etc.)
+- **State persistence**: Saving/loading tab state (page, sidebar, etc.)
 - **Max tabs limit**: Preventing more than configured maximum tabs
 - **Active tab management**: Switching to last tab when closing active
 

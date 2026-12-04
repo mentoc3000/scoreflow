@@ -12,7 +12,9 @@ import 'annotation_state.dart';
 class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
   final AnnotationRepository _repository;
   Timer? _saveDebounceTimer;
-  Completer<void>? _saveCompleter;
+  ({String pdfPath, List<TextAnnotation> annotations})? _pendingSave;
+  Future<void> _saveInProgress = Future<void>.value();
+  Object? _annotationLoad;
   static const Duration _saveDebounceDuration = Duration(milliseconds: 500);
 
   AnnotationBloc({required AnnotationRepository repository})
@@ -22,10 +24,6 @@ class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
     on<AnnotationAdded>(_onAnnotationAdded);
     on<AnnotationUpdated>(_onAnnotationUpdated);
     on<AnnotationDeleted>(_onAnnotationDeleted);
-    on<AnnotationSelected>(_onAnnotationSelected);
-    on<AddModeToggled>(_onAddModeToggled);
-    on<DefaultFontSizeChanged>(_onDefaultFontSizeChanged);
-    on<SelectedAnnotationFontSizeChanged>(_onSelectedAnnotationFontSizeChanged);
     on<AnnotationsSaveRequested>(_onAnnotationsSaveRequested);
     on<AnnotationsCleared>(_onAnnotationsCleared);
     on<AnnotationUndoRequested>(_onAnnotationUndoRequested);
@@ -34,159 +32,119 @@ class AnnotationBloc extends ReplayBloc<AnnotationEvent, AnnotationState> {
 
   /// Loads annotations from file
   Future<void> _onAnnotationsLoadRequested(AnnotationsLoadRequested event, Emitter<AnnotationState> emit) async {
-    emit(state.copyWith(isLoading: true, pdfPath: event.pdfPath));
+    final load = Object();
+    _annotationLoad = load;
+    final previousWrite = _flushPendingSave();
+    emit(AnnotationState(isLoading: true, pdfPath: event.pdfPath));
+    clearHistory();
 
+    List<TextAnnotation> annotations = const [];
     try {
-      final List<TextAnnotation> annotations = await _repository.loadAnnotations(event.pdfPath);
-      emit(state.copyWith(annotations: annotations, isLoading: false));
+      await previousWrite;
+      annotations = await _repository.loadAnnotations(event.pdfPath);
     } catch (e) {
       debugPrint('Error loading annotations: $e');
-      emit(state.copyWith(isLoading: false));
     }
+
+    if (_annotationLoad != load || emit.isDone) return;
+    _annotationLoad = null;
+    emit(AnnotationState(pdfPath: event.pdfPath, annotations: annotations));
+    clearHistory();
   }
 
   /// Adds a new annotation and saves
-  Future<void> _onAnnotationAdded(AnnotationAdded event, Emitter<AnnotationState> emit) async {
+  void _onAnnotationAdded(AnnotationAdded event, Emitter<AnnotationState> emit) {
+    if (_annotationLoad != null) return;
     final List<TextAnnotation> updatedAnnotations = [...state.annotations, event.annotation];
 
-    emit(state.copyWith(annotations: updatedAnnotations, selectedAnnotationId: event.annotation.id, isAddMode: false));
+    emit(state.copyWith(annotations: updatedAnnotations));
 
-    await _saveAnnotations(emit);
+    _scheduleSave();
   }
 
   /// Updates an existing annotation and saves
-  Future<void> _onAnnotationUpdated(AnnotationUpdated event, Emitter<AnnotationState> emit) async {
+  void _onAnnotationUpdated(AnnotationUpdated event, Emitter<AnnotationState> emit) {
+    if (_annotationLoad != null) return;
     final List<TextAnnotation> updatedAnnotations = state.annotations.map((a) {
       return a.id == event.annotation.id ? event.annotation : a;
     }).toList();
 
     emit(state.copyWith(annotations: updatedAnnotations));
 
-    await _saveAnnotations(emit);
+    _scheduleSave();
   }
 
   /// Deletes an annotation and saves
-  Future<void> _onAnnotationDeleted(AnnotationDeleted event, Emitter<AnnotationState> emit) async {
+  void _onAnnotationDeleted(AnnotationDeleted event, Emitter<AnnotationState> emit) {
+    if (_annotationLoad != null) return;
     final List<TextAnnotation> updatedAnnotations = state.annotations.where((a) => a.id != event.annotationId).toList();
 
-    emit(
-      state.copyWith(
-        annotations: updatedAnnotations,
-        clearSelectedAnnotation: state.selectedAnnotationId == event.annotationId,
-      ),
-    );
+    emit(state.copyWith(annotations: updatedAnnotations));
 
-    await _saveAnnotations(emit);
+    _scheduleSave();
   }
 
-  /// Selects an annotation
-  void _onAnnotationSelected(AnnotationSelected event, Emitter<AnnotationState> emit) {
-    if (event.annotationId == null) {
-      emit(state.copyWith(clearSelectedAnnotation: true));
-    } else {
-      emit(state.copyWith(selectedAnnotationId: event.annotationId));
-    }
-  }
-
-  /// Toggles add mode
-  void _onAddModeToggled(AddModeToggled event, Emitter<AnnotationState> emit) {
-    emit(state.copyWith(isAddMode: !state.isAddMode, clearSelectedAnnotation: true));
-  }
-
-  /// Changes default font size
-  void _onDefaultFontSizeChanged(DefaultFontSizeChanged event, Emitter<AnnotationState> emit) {
-    emit(state.copyWith(defaultFontSize: event.fontSize));
-  }
-
-  /// Changes font size of selected annotation
-  Future<void> _onSelectedAnnotationFontSizeChanged(
-    SelectedAnnotationFontSizeChanged event,
-    Emitter<AnnotationState> emit,
-  ) async {
-    if (state.selectedAnnotationId == null) return;
-
-    final List<TextAnnotation> updatedAnnotations = state.annotations.map((a) {
-      if (a.id == state.selectedAnnotationId) {
-        return a.copyWith(fontSize: event.fontSize);
-      }
-      return a;
-    }).toList();
-
-    emit(state.copyWith(annotations: updatedAnnotations, defaultFontSize: event.fontSize));
-
-    await _saveAnnotations(emit);
-  }
-
-  /// Saves annotations to file
-  Future<void> _onAnnotationsSaveRequested(AnnotationsSaveRequested event, Emitter<AnnotationState> emit) async {
-    await _saveAnnotations(emit);
+  /// Schedules a save for the active PDF.
+  void _onAnnotationsSaveRequested(AnnotationsSaveRequested event, Emitter<AnnotationState> emit) {
+    if (_annotationLoad != null) return;
+    _scheduleSave();
   }
 
   /// Clears all annotations (when closing file)
   void _onAnnotationsCleared(AnnotationsCleared event, Emitter<AnnotationState> emit) {
+    _annotationLoad = null;
+    unawaited(_flushPendingSave());
     emit(const AnnotationState());
+    clearHistory();
   }
 
-  /// Helper to save annotations to file with debouncing
-  Future<void> _saveAnnotations(Emitter<AnnotationState> emit) async {
-    if (state.pdfPath == null) return;
+  void _scheduleSave() {
+    final pdfPath = state.pdfPath;
+    if (pdfPath == null) return;
 
-    // Cancel any pending save and complete its future
+    _pendingSave = (
+      pdfPath: pdfPath,
+      annotations: List<TextAnnotation>.unmodifiable(state.annotations),
+    );
     _saveDebounceTimer?.cancel();
-    if (_saveCompleter != null && !_saveCompleter!.isCompleted) {
-      _saveCompleter!.complete();
-    }
+    _saveDebounceTimer = Timer(_saveDebounceDuration, _flushPendingSave);
+  }
 
-    // Create a new completer for this save operation
-    _saveCompleter = Completer<void>();
-
-    emit(state.copyWith(isSaving: true));
-
-    // Set up a new debounced save
-    _saveDebounceTimer = Timer(_saveDebounceDuration, () async {
-      if (state.pdfPath == null) {
-        if (_saveCompleter != null && !_saveCompleter!.isCompleted) {
-          _saveCompleter!.complete();
+  Future<void> _flushPendingSave() {
+    _saveDebounceTimer?.cancel();
+    _saveDebounceTimer = null;
+    final save = _pendingSave;
+    _pendingSave = null;
+    if (save != null) {
+      // Wait for the last replacement before writing to the repository again.
+      _saveInProgress = _saveInProgress.then((_) async {
+        try {
+          await _repository.saveAnnotations(save.pdfPath, save.annotations);
+        } catch (e) {
+          debugPrint('Error saving annotations: $e');
         }
-        return;
-      }
-
-      try {
-        await _repository.saveAnnotations(state.pdfPath!, state.annotations);
-      } catch (e) {
-        debugPrint('Error saving annotations: $e');
-      }
-
-      if (_saveCompleter != null && !_saveCompleter!.isCompleted) {
-        _saveCompleter!.complete();
-      }
-    });
-
-    // Wait for the save to complete before proceeding
-    await _saveCompleter!.future;
-
-    // Only emit if the bloc is still open
-    if (!isClosed && !emit.isDone) {
-      emit(state.copyWith(isSaving: false));
+      });
     }
+    return _saveInProgress;
   }
 
   /// Handles undo request
   void _onAnnotationUndoRequested(AnnotationUndoRequested event, Emitter<AnnotationState> emit) {
+    if (!canUndo) return;
     undo();
+    _scheduleSave();
   }
 
   /// Handles redo request
   void _onAnnotationRedoRequested(AnnotationRedoRequested event, Emitter<AnnotationState> emit) {
+    if (!canRedo) return;
     redo();
+    _scheduleSave();
   }
 
   @override
-  Future<void> close() {
-    _saveDebounceTimer?.cancel();
-    if (_saveCompleter != null && !_saveCompleter!.isCompleted) {
-      _saveCompleter!.complete();
-    }
-    return super.close();
+  Future<void> close() async {
+    await super.close();
+    await _flushPendingSave();
   }
 }

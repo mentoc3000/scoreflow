@@ -3,8 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../bloc/annotation_bloc.dart';
-import '../../bloc/annotation_state.dart';
+import '../../bloc/annotation_ui_cubit.dart';
 import 'annotation_overlay.dart';
 import 'pdf_link_handler.dart';
 
@@ -50,7 +49,7 @@ class PdfPageWidget extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
-          return BlocBuilder<AnnotationBloc, AnnotationState>(
+          return BlocBuilder<AnnotationUiCubit, AnnotationUiState>(
             builder: (context, annotationState) {
               return Stack(
                 children: [

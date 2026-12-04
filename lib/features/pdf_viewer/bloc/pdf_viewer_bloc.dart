@@ -39,10 +39,6 @@ class PdfViewerBloc extends Bloc<PdfViewerEvent, PdfViewerState> {
     on<BookmarkSidebarToggled>(_onBookmarkSidebarToggled);
     on<NavigateBackRequested>(_onNavigateBackRequested);
     on<NavigateForwardRequested>(_onNavigateForwardRequested);
-    on<ZoomChanged>(_onZoomChanged);
-    on<ZoomInRequested>(_onZoomInRequested);
-    on<ZoomOutRequested>(_onZoomOutRequested);
-    on<ZoomResetRequested>(_onZoomResetRequested);
     on<SearchQueryChanged>(_onSearchQueryChanged);
     on<SearchNextRequested>(_onSearchNextRequested);
     on<SearchPreviousRequested>(_onSearchPreviousRequested);
@@ -463,48 +459,6 @@ class PdfViewerBloc extends Bloc<PdfViewerEvent, PdfViewerState> {
 
         emit(currentState.copyWith(currentPage: targetPage, navigationHistoryIndex: newIndex));
       }
-    }
-  }
-
-  /// Handles zoom level change
-  Future<void> _onZoomChanged(ZoomChanged event, Emitter<PdfViewerState> emit) async {
-    if (state is PdfViewerLoaded) {
-      final PdfViewerLoaded currentState = state as PdfViewerLoaded;
-      // Clamp zoom between min and max levels from AppConfig
-      final double clampedZoom = event.zoomLevel.clamp(AppConfig.minZoomLevel, AppConfig.maxZoomLevel);
-      emit(currentState.copyWith(zoomLevel: clampedZoom));
-    }
-  }
-
-  /// Handles zoom in request
-  Future<void> _onZoomInRequested(ZoomInRequested event, Emitter<PdfViewerState> emit) async {
-    if (state is PdfViewerLoaded) {
-      final PdfViewerLoaded currentState = state as PdfViewerLoaded;
-      final double newZoom = (currentState.zoomLevel + AppConfig.zoomStep).clamp(
-        AppConfig.minZoomLevel,
-        AppConfig.maxZoomLevel,
-      );
-      emit(currentState.copyWith(zoomLevel: newZoom));
-    }
-  }
-
-  /// Handles zoom out request
-  Future<void> _onZoomOutRequested(ZoomOutRequested event, Emitter<PdfViewerState> emit) async {
-    if (state is PdfViewerLoaded) {
-      final PdfViewerLoaded currentState = state as PdfViewerLoaded;
-      final double newZoom = (currentState.zoomLevel - AppConfig.zoomStep).clamp(
-        AppConfig.minZoomLevel,
-        AppConfig.maxZoomLevel,
-      );
-      emit(currentState.copyWith(zoomLevel: newZoom));
-    }
-  }
-
-  /// Handles zoom reset request
-  Future<void> _onZoomResetRequested(ZoomResetRequested event, Emitter<PdfViewerState> emit) async {
-    if (state is PdfViewerLoaded) {
-      final PdfViewerLoaded currentState = state as PdfViewerLoaded;
-      emit(currentState.copyWith(zoomLevel: AppConfig.defaultZoomLevel));
     }
   }
 

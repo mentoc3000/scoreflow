@@ -43,7 +43,6 @@ class PdfViewerLoaded extends PdfViewerState {
   final bool isBookmarkSidebarOpen;
   final List<int> navigationHistory;
   final int navigationHistoryIndex;
-  final double zoomLevel;
   final String? searchQuery;
   final List<SearchResult> searchResults;
   final int currentSearchResultIndex;
@@ -60,7 +59,6 @@ class PdfViewerLoaded extends PdfViewerState {
     this.isBookmarkSidebarOpen = false,
     this.navigationHistory = const [],
     this.navigationHistoryIndex = -1,
-    this.zoomLevel = 1.0,
     this.searchQuery,
     this.searchResults = const [],
     this.currentSearchResultIndex = -1,
@@ -79,7 +77,6 @@ class PdfViewerLoaded extends PdfViewerState {
     bool? isBookmarkSidebarOpen,
     List<int>? navigationHistory,
     int? navigationHistoryIndex,
-    double? zoomLevel,
     String? searchQuery,
     List<SearchResult>? searchResults,
     int? currentSearchResultIndex,
@@ -97,7 +94,6 @@ class PdfViewerLoaded extends PdfViewerState {
       isBookmarkSidebarOpen: isBookmarkSidebarOpen ?? this.isBookmarkSidebarOpen,
       navigationHistory: navigationHistory ?? this.navigationHistory,
       navigationHistoryIndex: navigationHistoryIndex ?? this.navigationHistoryIndex,
-      zoomLevel: zoomLevel ?? this.zoomLevel,
       searchQuery: clearSearchQuery ? null : (searchQuery ?? this.searchQuery),
       searchResults: searchResults ?? this.searchResults,
       currentSearchResultIndex: currentSearchResultIndex ?? this.currentSearchResultIndex,
@@ -122,7 +118,6 @@ class PdfViewerLoaded extends PdfViewerState {
     isBookmarkSidebarOpen,
     navigationHistory,
     navigationHistoryIndex,
-    zoomLevel,
     searchQuery,
     searchResults,
     currentSearchResultIndex,

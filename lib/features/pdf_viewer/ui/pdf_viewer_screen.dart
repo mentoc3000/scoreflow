@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/config/app_config.dart';
 import '../bloc/annotation_bloc.dart';
 import '../bloc/annotation_event.dart';
+import '../bloc/annotation_ui_cubit.dart';
 import '../bloc/pdf_viewer_bloc.dart';
 import '../bloc/pdf_viewer_event.dart';
 import '../bloc/pdf_viewer_state.dart';
@@ -49,7 +50,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
       final PdfViewerBloc bloc = context.read<PdfViewerBloc>();
       final bool isMetaOrCtrl = HardwareKeyboard.instance.isMetaPressed || HardwareKeyboard.instance.isControlPressed;
 
-      // Handle Cmd+Shift+F to toggle distraction-free mode
+      // Handle Cmd/Ctrl+Shift+F to toggle distraction-free mode
       if (event.logicalKey == LogicalKeyboardKey.keyF && isMetaOrCtrl && HardwareKeyboard.instance.isShiftPressed) {
         bloc.add(const DistractionFreeModeToggled());
         return;
@@ -60,6 +61,13 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         setState(() {
           _isSearchOpen = true;
         });
+        return;
+      }
+
+      // Leave caret movement and undo/redo to the focused text field.
+      final bool editingText =
+          FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
+      if (editingText && event.logicalKey != LogicalKeyboardKey.escape) {
         return;
       }
 
@@ -90,7 +98,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           setState(() {
             _isAnnotationToolbarOpen = false;
           });
-          context.read<AnnotationBloc>().add(const AnnotationSelected(null));
+          context.read<AnnotationUiCubit>().clearSelection();
           // Request focus back after closing annotations
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _focusNode.requestFocus();
@@ -161,6 +169,10 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isWindows = Theme.of(context).platform == TargetPlatform.windows;
+    final String bookmarksShortcut = isWindows ? 'Ctrl+B' : '⌘B';
+    final String focusShortcut = isWindows ? 'Ctrl+Shift+F' : '⌘⇧F';
+
     return KeyboardListener(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
@@ -171,21 +183,8 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
           // Request focus when user taps anywhere in the viewer
           _focusNode.requestFocus();
         },
-        child: BlocListener<PdfViewerBloc, PdfViewerState>(
-          listener: (context, state) {
-            // Load annotations when PDF is loaded
-            if (state is PdfViewerLoaded) {
-              context.read<AnnotationBloc>().add(
-                    AnnotationsLoadRequested(state.filePath),
-                  );
-            }
-            // Clear annotations when file is closed
-            if (state is PdfViewerInitial || state is PdfViewerError) {
-              context.read<AnnotationBloc>().add(const AnnotationsCleared());
-            }
-          },
-          child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
-            builder: (BuildContext context, PdfViewerState state) {
+        child: BlocBuilder<PdfViewerBloc, PdfViewerState>(
+          builder: (BuildContext context, PdfViewerState state) {
             if (state is PdfViewerLoading) {
               return Scaffold(
                 appBar: AppBar(
@@ -252,7 +251,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                     setState(() {
                                       _isAnnotationToolbarOpen = false;
                                     });
-                                    context.read<AnnotationBloc>().add(const AnnotationSelected(null));
+                                    context.read<AnnotationUiCubit>().clearSelection();
                                     // Request focus back after closing
                                     WidgetsBinding.instance.addPostFrameCallback((_) {
                                       _focusNode.requestFocus();
@@ -310,7 +309,6 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                     document: state.document,
                                     currentPage: state.currentPage,
                                     totalPages: state.totalPages,
-                                    zoomLevel: state.zoomLevel,
                                     onPageChanged: (int pageNumber) {
                                       context.read<PdfViewerBloc>().add(PageViewChanged(pageNumber));
                                     },
@@ -344,7 +342,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                                   onPressed: () {
                                     context.read<PdfViewerBloc>().add(const BookmarkSidebarToggled());
                                   },
-                                  tooltip: state.isBookmarkSidebarOpen ? 'Hide bookmarks (⌘B)' : 'Show bookmarks (⌘B)',
+                                  tooltip: state.isBookmarkSidebarOpen
+                                      ? 'Hide bookmarks ($bookmarksShortcut)'
+                                      : 'Show bookmarks ($bookmarksShortcut)',
                                   isSelected: state.isBookmarkSidebarOpen,
                                 ),
                                 const SizedBox(width: 8),
@@ -397,9 +397,9 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(8)),
-                              child: const Text(
-                                'Focus Mode • Press ⌘⇧F or Esc to exit',
-                                style: TextStyle(color: Colors.white, fontSize: 14),
+                              child: Text(
+                                'Focus Mode • Press $focusShortcut or Esc to exit',
+                                style: const TextStyle(color: Colors.white, fontSize: 14),
                               ),
                             ),
                           ),
@@ -410,10 +410,20 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               );
             }
 
+            if (state is PdfViewerError) {
+              return Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(state.message, textAlign: TextAlign.center),
+                  ),
+                ),
+              );
+            }
+
             // Fallback for unexpected states
             return const Scaffold(body: Center(child: Text('Unexpected state')));
           },
-          ),
         ),
       ),
     );

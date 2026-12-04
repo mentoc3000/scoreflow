@@ -4,11 +4,17 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../models/text_annotation.dart';
 
 /// Repository for managing text annotations stored as JSON files
 class AnnotationRepository {
+  final Directory? _supportDirectory;
+
+  AnnotationRepository({Directory? supportDirectory})
+    : _supportDirectory = supportDirectory;
+
   /// Gets a safe filename from a PDF path by hashing it
   String _getSafeFileName(String pdfPath) {
     // Create a hash of the full path to use as filename
@@ -21,15 +27,18 @@ class AnnotationRepository {
   Future<String> _getAnnotationFilePath(String pdfPath) async {
     // Get app support directory
     String supportDir;
-    if (Platform.isMacOS) {
+    final override = _supportDirectory;
+    if (override != null) {
+      supportDir = p.join(override.path, 'annotations');
+    } else if (Platform.isMacOS) {
       final String home = Platform.environment['HOME'] ?? '';
       supportDir = p.join(home, 'Library', 'Application Support', 'com.scoreflow.app', 'annotations');
     } else if (Platform.isLinux) {
       final String home = Platform.environment['HOME'] ?? '';
       supportDir = p.join(home, '.local', 'share', 'scoreflow', 'annotations');
     } else if (Platform.isWindows) {
-      final String appData = Platform.environment['APPDATA'] ?? '';
-      supportDir = p.join(appData, 'scoreflow', 'annotations');
+      final Directory appSupport = await getApplicationSupportDirectory();
+      supportDir = p.join(appSupport.path, 'annotations');
     } else {
       supportDir = Directory.systemTemp.path;
     }
@@ -90,7 +99,11 @@ class AnnotationRepository {
         'annotations': annotations.map((a) => a.toJson()).toList(),
       };
       final String jsonString = const JsonEncoder.withIndent('  ').convert(data);
-      await file.writeAsString(jsonString);
+      // Write to a temp file and rename so an interrupted write can't corrupt
+      // the existing annotations file (rename is atomic on the same volume).
+      final File tempFile = File('${file.path}.tmp');
+      await tempFile.writeAsString(jsonString, flush: true);
+      await tempFile.rename(file.path);
     } catch (e) {
       debugPrint('Error saving annotations: $e');
       rethrow;

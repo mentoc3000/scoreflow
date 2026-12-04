@@ -89,6 +89,9 @@ class _BookmarkSidebarState extends State<BookmarkSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    final String bookmarksShortcut = Theme.of(context).platform == TargetPlatform.windows
+        ? 'Ctrl+B'
+        : '⌘B';
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
@@ -134,7 +137,7 @@ class _BookmarkSidebarState extends State<BookmarkSidebar> {
                           onPressed: widget.onToggle,
                           padding: const EdgeInsets.all(8),
                           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                          tooltip: 'Close bookmarks (⌘B)',
+                          tooltip: 'Close bookmarks ($bookmarksShortcut)',
                         ),
                       ],
                     ),

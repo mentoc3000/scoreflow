@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:path/path.dart' as p;
 
 /// Model representing a recently opened PDF file
 class RecentFile extends Equatable {
@@ -23,7 +24,7 @@ class RecentFile extends Equatable {
 
   /// Creates a RecentFile from a file path
   factory RecentFile.fromPath(String filePath, {String? bookmark}) {
-    final fileName = filePath.split('/').last;
+    final fileName = p.basename(filePath);
     return RecentFile(
       path: filePath,
       name: fileName,

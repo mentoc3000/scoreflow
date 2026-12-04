@@ -98,31 +98,6 @@ class NavigateForwardRequested extends PdfViewerEvent {
   const NavigateForwardRequested();
 }
 
-/// Event to change zoom level to a specific value
-class ZoomChanged extends PdfViewerEvent {
-  final double zoomLevel;
-
-  const ZoomChanged(this.zoomLevel);
-
-  @override
-  List<Object?> get props => [zoomLevel];
-}
-
-/// Event to zoom in (increase by 0.25)
-class ZoomInRequested extends PdfViewerEvent {
-  const ZoomInRequested();
-}
-
-/// Event to zoom out (decrease by 0.25)
-class ZoomOutRequested extends PdfViewerEvent {
-  const ZoomOutRequested();
-}
-
-/// Event to reset zoom to default (1.0)
-class ZoomResetRequested extends PdfViewerEvent {
-  const ZoomResetRequested();
-}
-
 /// Event when search query changes
 class SearchQueryChanged extends PdfViewerEvent {
   final String query;
